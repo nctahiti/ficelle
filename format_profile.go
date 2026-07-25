@@ -145,51 +145,57 @@ func (p *FormatParser) Parse(raw string) (tags []string, summary string) {
 			continue
 		}
 
+		matched := false
+
 		// Chercher un marqueur de résumé
 		for _, m := range p.Profile.SummaryMarkers {
 			if idx := strings.Index(strings.ToLower(line), strings.ToLower(
 				strings.TrimRight(m, ":"))); idx >= 0 {
 				inTags = false
+				matched = true
 				if colonIdx := strings.Index(line, ":"); colonIdx >= 0 {
 					summary = strings.TrimSpace(line[colonIdx+1:])
 					summary = strings.Trim(summary, `*"'`)
 				}
-				continue
+				break
 			}
 		}
 
 		// Chercher un marqueur de tag
-		for _, m := range p.Profile.TagMarkers {
-			if idx := strings.Index(strings.ToLower(line), strings.ToLower(
-				strings.TrimRight(m, ":"))); idx >= 0 {
-				inTags = true
-				if colonIdx := strings.Index(line, ":"); colonIdx >= 0 {
-					after := strings.TrimSpace(line[colonIdx+1:])
-					if p.Profile.TagMultiline {
-						// Un tag par ligne → cette ligne est le premier tag
-						t := strings.TrimSpace(after)
-						t = strings.Trim(t, p.Profile.TagStripChars)
-						if len(t) > 2 {
-							tags = append(tags, t)
-						}
-					} else {
-						// Tags séparés par délimiteur
-						for _, t := range strings.Split(after, p.Profile.TagDelimiter) {
-							t = strings.TrimSpace(t)
+		if !matched {
+			for _, m := range p.Profile.TagMarkers {
+				if idx := strings.Index(strings.ToLower(line), strings.ToLower(
+					strings.TrimRight(m, ":"))); idx >= 0 {
+					inTags = true
+					matched = true
+					if colonIdx := strings.Index(line, ":"); colonIdx >= 0 {
+						after := strings.TrimSpace(line[colonIdx+1:])
+						if p.Profile.TagMultiline {
+							// Un tag par ligne → extraire le tag
+							t := strings.TrimSpace(after)
 							t = strings.Trim(t, p.Profile.TagStripChars)
 							if len(t) > 2 {
 								tags = append(tags, t)
 							}
+						} else {
+							// Tags séparés par délimiteur
+							for _, t := range strings.Split(after, p.Profile.TagDelimiter) {
+								t = strings.TrimSpace(t)
+								t = strings.Trim(t, p.Profile.TagStripChars)
+								if len(t) > 2 {
+									tags = append(tags, t)
+								}
+							}
 						}
 					}
+					break
 				}
-				continue
 			}
 		}
 
-		// En mode capture tags : lignes suivantes après marqueur
-		if inTags && p.Profile.TagMultiline {
-			t := strings.TrimLeft(line, "*-•1234567890. )\t")
+		// En mode capture tags : lignes suivantes après un marqueur
+		if !matched && inTags && p.Profile.TagMultiline {
+			t := strings.TrimLeft(line, "*-•1234567890. )	")
 			t = strings.TrimSpace(t)
 			t = strings.Trim(t, p.Profile.TagStripChars)
 			if len(t) > 2 {
